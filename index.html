@@ -9860,32 +9860,38 @@
      */
     function envoyerEmail(destinataire, sujet, message) {
       if (!destinataire || destinataire.indexOf('@') === -1) {
-        console.warn("⚠️ Destinataire invalide:", destinataire);
+        console.warn("Destinataire invalide:", destinataire);
         return Promise.resolve(false);
       }
-
-      return fetch('https://efoot-whatsapp-api.gueyendior221.workers.dev/send-email', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          to_email: destinataire,
-          sujet: sujet,
-          message: message
+      var user = (typeof firebase !== 'undefined' && firebase.auth) ? firebase.auth().currentUser : null;
+      if (!user) {
+        console.warn("Email non envoyé : utilisateur non connecté");
+        return Promise.resolve(false);
+      }
+      return user.getIdToken()
+        .then(function(idToken) {
+          return fetch('https://efoot-whatsapp-api.gueyendior221.workers.dev/send-email', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': 'Bearer ' + idToken
+            },
+            body: JSON.stringify({ to_email: destinataire, sujet: sujet, message: message })
+          });
         })
-      })
-      .then(function(res) { return res.json(); })
-      .then(function(data) {
-        if (data && data.success) {
-          console.log("✅ Email envoyé via Brevo:", data.messageId);
-          return true;
-        }
-        console.warn("⚠️ Erreur envoi email:", data);
-        return false;
-      })
-      .catch(function(err) {
-        console.error("❌ Erreur réseau email:", err);
-        return false;
-      });
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+          if (data && data.success) {
+            console.log("Email envoyé via Brevo:", data.messageId);
+            return true;
+          }
+          console.warn("Erreur envoi email:", data);
+          return false;
+        })
+        .catch(function(err) {
+          console.error("Erreur réseau email:", err);
+          return false;
+        });
     }
 
     /**
